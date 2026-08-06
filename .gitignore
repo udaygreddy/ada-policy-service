@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+# Pinned policy is pulled, never authored here — see scripts/pull_policy.sh.
+# Committed intentionally so a deploy is reproducible; drop this comment and
+# ignore it instead if you'd rather pull at build time.

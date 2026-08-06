@@ -1,0 +1,15 @@
+{
+  "files": {
+    "connectors/intuit.md": "sha256:25651e43c2e051b16d0039f94379800033695761d807e0dd2dbf8f8b7f25cbcf",
+    "connectors/mailbox.md": "sha256:3fe9b4a423d85eb916f491ae6ede3f1a29e0b7d82f59b3e72acd749a42c5c604",
+    "connectors/paychex_export.md": "sha256:0c9b1a195dc3fb99d3b26bab6df5eb8ab8e8b54f62fedd710cf8d64067452e85",
+    "connectors/paylocity_export.md": "sha256:41cddf2f159587729f3edd96d973eb776a7a97c0d2d1709cc6a017198f1edcf0",
+    "connectors/salesforce_case.md": "sha256:89ad4c40b211c94ce75fa27056233f88d7d9e71a83924709f4a3391c02e33509",
+    "taxonomy.yaml": "sha256:3ca9079cb97b76ef243bd94015c95324505eaa98b8bc9ddc3f18f1417783ea7e",
+    "validations.yaml": "sha256:4f306aeab7435a5d990832ff46c25f7f81b346cd9f569ca93c838559bf60c907"
+  },
+  "policy_version": "unversioned",
+  "published_at": "2026-08-06T13:35:11.764861+00:00",
+  "ruleset_version": "1",
+  "source": "ada repo \u2014 policy is authored and tested there, served here"
+}
