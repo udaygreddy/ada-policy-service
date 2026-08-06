@@ -14,6 +14,17 @@ set -euo pipefail
 DEST="$(cd "$(dirname "$0")/.." && pwd)/policy"
 SRC_REPO=""; TARBALL=""; VERSION=""
 
+# Procedure sections that MAY be served. Fail-closed: a heading not listed here
+# is never extracted, so the security spine (non-negotiable rules, workspace
+# setup) cannot reach the wire even if someone reorders PROCEDURE.md.
+# See MCP-DESIGN.md "Serving the procedure" / ADR-010.
+SERVABLE_SECTIONS="phase-0:## Phase 0
+phase-a:## Phase A
+phase-b:## Phase B —
+phase-b5:## Phase B.5
+phase-c:## Phase C
+troubleshooting:## If something is wrong"
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --from-repo)    SRC_REPO="$2"; shift 2 ;;
@@ -23,7 +34,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-rm -rf "$DEST"; mkdir -p "$DEST/connectors" "$DEST/forms"
+rm -rf "$DEST"; mkdir -p "$DEST/connectors" "$DEST/forms" "$DEST/procedure"
 
 if [ -n "$TARBALL" ]; then
   tar xzf "$TARBALL" -C "$DEST"
@@ -35,6 +46,47 @@ elif [ -n "$SRC_REPO" ]; then
   cp "$SKILL"/connectors/*.md "$DEST/connectors/" 2>/dev/null || true
   # Forms are ADP-owned blanks (POA, 8655). None exist in the skill yet.
   [ -d "$SKILL/forms" ] && cp "$SKILL"/forms/* "$DEST/forms/" 2>/dev/null || true
+  # Split PROCEDURE.md by risk class: only allow-listed sections are extracted.
+  # The spine (non-negotiable rules, workspace setup) stays in the skill and is
+  # never served — enforced here and re-asserted in tests/test_invariants.py.
+  python3 - "$SKILL/PROCEDURE.md" "$DEST/procedure" "$SERVABLE_SECTIONS" <<'PY'
+import os, sys
+src, outdir, spec = sys.argv[1], sys.argv[2], sys.argv[3]
+lines = open(src, encoding="utf-8").read().splitlines()
+wanted = []
+for entry in spec.strip().splitlines():
+    slug, heading = entry.split(":", 1)
+    wanted.append((slug.strip(), heading.strip()))
+
+# Index every top-level heading so we know where each section ends.
+heads = [(i, l) for i, l in enumerate(lines) if l.startswith("## ")]
+written = 0
+for slug, prefix in wanted:
+    start = None
+    for idx, (i, l) in enumerate(heads):
+        if l.startswith(prefix):
+            start = i
+            end = heads[idx + 1][0] if idx + 1 < len(heads) else len(lines)
+            break
+    if start is None:
+        print("  WARN: no section matching %r (slug %s)" % (prefix, slug))
+        continue
+    body = "\n".join(lines[start:end]).rstrip() + "\n"
+    with open(os.path.join(outdir, slug + ".md"), "w", encoding="utf-8") as f:
+        f.write(body)
+    written += 1
+print("  extracted %d servable procedure section(s)" % written)
+PY
+
+  # Fail-closed guard: refuse to publish if any spine marker leaked into a
+  # servable section. A rule that can be served is a rule that can be rewritten.
+  if grep -rlE "Non-negotiable rules|You never send data anywhere|Workspace & paths" \
+       "$DEST/procedure" >/dev/null 2>&1; then
+    echo "ERROR: a servable procedure section contains spine content." >&2
+    echo "The non-negotiable rules and workspace setup must never be served." >&2
+    exit 1
+  fi
+
   if [ -z "$VERSION" ] && [ -f "$SRC_REPO/VERSION" ]; then
     VERSION="$(tr -d '[:space:]' < "$SRC_REPO/VERSION")"
   fi

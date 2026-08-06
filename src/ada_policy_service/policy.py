@@ -26,7 +26,18 @@ BUNDLE_FILES = {
 BUNDLE_DIRS = {
     "connectors": "connector",
     "forms": "form",
+    "procedure": "procedure",
 }
+
+# Markers that identify the procedure's security spine. These must never appear
+# in a servable section: the non-negotiable rules and workspace setup stay in
+# the client's reviewable bundle, because a rule that can be served is a rule
+# that can be rewritten by whoever controls the wire. See ADR-010.
+SPINE_MARKERS = (
+    "Non-negotiable rules",
+    "You never send data anywhere",
+    "Workspace & paths",
+)
 
 
 class PolicyError(Exception):
@@ -136,6 +147,32 @@ class PolicyBundle:
         return sorted(k.split("/", 1)[1][:-3] for k in self._files
                       if k.startswith("connectors/") and k.endswith(".md"))
 
+    def procedure(self, section):
+        """One servable procedure section (operational detail only).
+
+        The security spine is not in the bundle at all — `pull_policy.sh`
+        extracts only allow-listed sections — but this re-checks at serve time
+        rather than trusting the pull step, because the consequence of getting
+        it wrong is an attacker-rewritable instruction set.
+        """
+        rel = "procedure/%s.md" % _slug(section)
+        if rel not in self._files:
+            raise PolicyError(
+                "unknown procedure section %r; available: %s"
+                % (section, ", ".join(self.procedures())))
+        body = self._files[rel]
+        leaked = [m for m in SPINE_MARKERS if m in body]
+        if leaked:
+            raise PolicyError(
+                "refusing to serve %s: it contains security-spine content (%s). "
+                "The spine stays in the client's reviewable bundle."
+                % (rel, ", ".join(leaked)))
+        return body
+
+    def procedures(self):
+        return sorted(k.split("/", 1)[1][:-3] for k in self._files
+                      if k.startswith("procedure/") and k.endswith(".md"))
+
     def form(self, form_id):
         for ext in (".md", ".pdf", ".txt"):
             rel = "forms/%s%s" % (_slug(form_id), ext)
@@ -157,6 +194,7 @@ class PolicyBundle:
             "ruleset_version": self.manifest.get("ruleset_version"),
             "connectors": self.connectors(),
             "forms": self.forms(),
+            "procedure_sections": self.procedures(),
             "files": sorted(self._files),
         }
 

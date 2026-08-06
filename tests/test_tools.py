@@ -147,6 +147,31 @@ except policy_mod.PolicyError:
     unknown = True
 check("call() rejects an unknown tool", unknown)
 
+# --- procedure serving (ADR-010) ---------------------------------------------
+pr = tools.get_procedure(bundle, "phase-0")
+check("get_procedure returns a phase section", "Phase 0" in pr["content"])
+check("get_procedure lists available sections", len(pr["available"]) >= 6,
+      "got %s" % pr["available"])
+
+# Operational detail is served...
+pb = tools.get_procedure(bundle, "phase-b")
+check("served phase-b carries validation detail", "VALIDATE" in pb["content"])
+
+# ...the spine is not in the bundle at all.
+allsections = "\n".join(tools.get_procedure(bundle, s)["content"]
+                        for s in bundle.procedures())
+check("no served section contains the rules block",
+      "Non-negotiable rules" not in allsections)
+check("no served section contains workspace setup",
+      "Workspace & paths" not in allsections)
+
+nosec = False
+try:
+    tools.call(bundle, "get_procedure", {})
+except policy_mod.PolicyError:
+    nosec = True
+check("get_procedure requires a section argument", nosec)
+
 print()
 if FAILURES:
     print("%d check(s) FAILED" % len(FAILURES))

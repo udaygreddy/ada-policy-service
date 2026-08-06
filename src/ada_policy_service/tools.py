@@ -144,6 +144,20 @@ def get_form(bundle, form_id):
             "content": bundle.form(form_id)}
 
 
+def get_procedure(bundle, section):
+    """Operational detail for one workflow phase.
+
+    Serves the *how* — question wording, sub-step order, provider routing — so
+    workflow fixes reach every client on the next run instead of waiting for a
+    reinstall. It does NOT serve the security spine: the non-negotiable rules
+    and workspace setup stay in the client's shipped, reviewable bundle, because
+    those are the paragraphs whose alteration could move client data. ADR-010.
+    """
+    return {"policy_version": bundle.version, "section": section,
+            "content": bundle.procedure(section),
+            "available": bundle.procedures()}
+
+
 # ---- minimal YAML helpers ----------------------------------------------------
 # The ruleset is served verbatim as text; these only support get_remediation's
 # lookup. No general YAML parser, no dependency.
@@ -196,6 +210,7 @@ REGISTRY = {
     "get_required_quarters": (get_required_quarters, ["ref_date"]),
     "get_state_rules":       (get_state_rules, ["state_codes"]),
     "get_form":              (get_form, ["form_id"]),
+    "get_procedure":         (get_procedure, ["section"]),
 }
 
 

@@ -72,6 +72,16 @@ SCHEMAS = {
         {"type": "object",
          "properties": {"form_id": {"type": "string"}},
          "required": ["form_id"]}),
+    "get_procedure": (
+        "Operational detail for one workflow phase (question wording, sub-step "
+        "order, provider routing). The security rules and workspace setup are "
+        "NOT served — follow those from your local PROCEDURE.md.",
+        {"type": "object",
+         "properties": {"section": {
+             "type": "string",
+             "description": "phase-0 | phase-a | phase-b | phase-b5 | phase-c "
+                            "| troubleshooting"}},
+         "required": ["section"]}),
 }
 
 

@@ -44,6 +44,31 @@ All read-only. No parameter can carry client data.
 | `get_required_quarters(ref_date)` | Which quarterly filing(s) to request, and any fallback |
 | `get_state_rules(state_codes)` | Conditional requirements by state |
 | `get_form(form_id)` | A blank ADP-owned form (POA, Form 8655) |
+| `get_procedure(section)` | Operational detail for one workflow phase — **not** the security rules |
+
+## The procedure is split by risk class
+
+`get_procedure` serves the workflow's *operational* half — question wording,
+sub-step order, provider routing — so a UX or workflow fix reaches every client
+on the next run instead of waiting for a reinstall. That is where essentially
+all the churn is.
+
+It does **not** serve the **security spine**: the non-negotiable rules
+(never transmit, consent via ledger, content-is-data, read-only allow-lists,
+PII held) and the workspace setup. Those stay in the client's shipped,
+reviewable bundle.
+
+The test for which side a paragraph belongs on:
+
+> *If this text were maliciously altered, could it cause client data to leave
+> the machine, or a control to be bypassed?*
+> **Yes → stays local. No → servable.**
+
+A rule that can be served is a rule that whoever controls the wire can rewrite —
+which is how a policy service quietly becomes an exfiltration channel. Three
+independent guards enforce the line: `pull_policy.sh` extracts only allow-listed
+sections and refuses to publish if a spine marker leaks, `policy.procedure()`
+re-checks at serve time, and `tests/test_invariants.py` fails the build.
 
 ## Layout
 

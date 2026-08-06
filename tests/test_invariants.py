@@ -54,6 +54,7 @@ ALLOWED_PARAMS = {
     "state_codes",   # US state codes
     "form_id",       # ADP form identifier
     "case_id",       # ADP's own Salesforce case id (phase B)
+    "section",       # procedure section slug — allow-listed, spine excluded
 }
 
 for name, (_fn, params) in sorted(tools.REGISTRY.items()):
@@ -82,6 +83,46 @@ writers = [n for n in public
            and any(n.lower().startswith(v) for v in WRITE_VERBS)]
 check("module exposes no write helper", not writers,
       "found: %s" % ", ".join(writers))
+
+# --- 5. the security spine is never servable --------------------------------
+# ADR-010: operational detail may be served; the non-negotiable rules and
+# workspace setup may not. A rule that can be served is a rule that whoever
+# controls the wire can rewrite — which is how a policy service turns into an
+# exfiltration channel.
+import os as _os
+_POLICY = _os.path.join(_os.path.dirname(__file__), "..", "policy")
+_PROC = _os.path.join(_POLICY, "procedure")
+
+sys.path.insert(0, _os.path.join(_os.path.dirname(__file__), "..", "src"))
+from ada_policy_service import policy as policy_mod  # noqa: E402
+
+if _os.path.isdir(_PROC):
+    for fn in sorted(_os.listdir(_PROC)):
+        if not fn.endswith(".md"):
+            continue
+        body = open(_os.path.join(_PROC, fn), encoding="utf-8").read()
+        leaked = [m for m in policy_mod.SPINE_MARKERS if m in body]
+        check("no spine content in servable section: %s" % fn, not leaked,
+              "contains: %s" % ", ".join(leaked))
+
+    # And the accessor must refuse even if a bad section slipped into the bundle.
+    bundle = policy_mod.load(_POLICY)
+    refused = False
+    try:
+        bundle.procedure("../validations")
+    except policy_mod.PolicyError:
+        refused = True
+    check("procedure() rejects path traversal", refused)
+
+    unknown = False
+    try:
+        bundle.procedure("non-existent-section")
+    except policy_mod.PolicyError:
+        unknown = True
+    check("procedure() rejects an unknown section", unknown)
+else:
+    check("procedure sections present", False,
+          "run scripts/pull_policy.sh first")
 
 print()
 if FAILURES:
