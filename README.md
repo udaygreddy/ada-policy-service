@@ -8,10 +8,10 @@ change control instead of requiring every client to reinstall.
 Design: [`MCP-DESIGN.md`](https://github.com/udaygreddy/ada/blob/main/MCP-DESIGN.md)
 in the `ada` repo (ADR-009).
 
-> **Status: not deployed.** Built ahead of the legal ruling on whether a client's
-> assistant may call an ADP-operated endpoint. That ruling can still change this
-> service's shape — which is why policy is *pinned*, never authored here, so a
-> pivot is cheap.
+> **Status: approved, not yet deployed.** Legal has approved both ADP-authored
+> scripts running client-side and a client's assistant calling an ADP-operated
+> policy endpoint. Remaining blockers are engineering and operational, not
+> legal — see the pre-launch checklist at the bottom, **signing above all**.
 
 ## The one rule
 
@@ -94,7 +94,9 @@ the people who should own it.
 
 ## Before this serves a real client
 
-- [ ] **Legal ruling** covering a client assistant calling an ADP endpoint
+- [x] ~~**Legal ruling** covering a client assistant calling an ADP endpoint~~ —
+      **approved** (both scripts and endpoint). Any conditions attached to that
+      approval must be recorded and, where testable, enforced like pull-only is
 - [ ] **Sign the policy artifact.** `MANIFEST.json` digests catch corruption and
       accidental edits — they are *not* a signature. Served policy reaches
       client models as **instructions**, so without signing, the only thing
