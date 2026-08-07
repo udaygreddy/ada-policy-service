@@ -134,17 +134,142 @@ without installing anything; the SDK is only the transport shell. That is why
 
 ## Run
 
-```sh
-# pin a policy version from an ada checkout
+### 1. Pin a policy version
+
+The service serves nothing until a bundle is pinned — it refuses to start
+without one, rather than serving whatever happens to be on disk.
+
+```bash
 scripts/pull_policy.sh --from-repo /path/to/ada
-
-# tests (stdlib only)
-./run_tests.sh
-
-# serve over stdio
-python3 -m venv .venv && ./.venv/bin/pip install -e .
-ADA_POLICY_DIR=./policy ./.venv/bin/python -m ada_policy_service.server
 ```
+
+This copies the ruleset, taxonomy, connectors, forms and the **allow-listed**
+procedure sections out of the `ada` repo, refuses to publish if security-spine
+content leaked into a servable section, and writes `policy/MANIFEST.json` with a
+SHA-256 for every file.
+
+The version is taken from `--version`, else a `VERSION` file, else derived from
+the source commit (`2026-08-06-7cd457f`, plus `-dirty` for an uncommitted tree).
+That string reaches the client's ledger as the answer to *"which rules screened
+this package?"*, so pass `--version` explicitly for anything a client will use.
+
+### 2. Test
+
+Stdlib only — no venv needed, because everything that decides what gets served
+is plain Python.
+
+```bash
+./run_tests.sh
+```
+
+Three suites: pull-only invariants (the important one), tool behaviour, and
+resource reads + reload.
+
+### 3. Install and serve
+
+```bash
+python3 -m venv .venv && ./.venv/bin/pip install -e .
+./.venv/bin/ada-policy-service
+```
+
+It prints one line to stderr and then speaks MCP on stdio:
+
+```
+ada-policy-service: policy_version=2026-08-06-7cd457f ruleset_version=1 (13 files, 30 resources)
+```
+
+The bundle is found relative to the installed package, so this works from any
+working directory. Override with `ADA_POLICY_DIR` to serve a bundle from
+elsewhere.
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `ADA_POLICY_DIR` | `<package>/../policy` | Which pinned bundle to serve |
+| `ADA_POLICY_WATCH_SECONDS` | `60` | How often to check for a republished bundle |
+
+### 4. Connect a host
+
+Register it as an MCP server. For Claude Code / Claude Desktop, a project
+`.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "ada-policy": {
+      "command": "/abs/path/to/ada-policy-service/.venv/bin/ada-policy-service"
+    }
+  }
+}
+```
+
+Or `claude mcp add ada-policy /abs/path/to/.venv/bin/ada-policy-service`.
+
+### 5. Verify it is serving
+
+```bash
+printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c","version":"0"}}}' \
+  '{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}' \
+  '{"jsonrpc":"2.0","id":2,"method":"resources/list"}' \
+  | ./.venv/bin/ada-policy-service
+```
+
+Expect 30 resources. From a connected assistant, ask it to read
+`policy://manifest` — it should return a `policy_version`.
+
+### If it refuses to start
+
+`REFUSING TO START — ...` means the bundle is missing or does not match its
+manifest. That is deliberate: served text reaches client models as
+instructions, so an unverified bundle is never served. Re-run step 1.
+
+## In VS Code
+
+`.vscode/` is committed, so a fresh clone opens ready to run.
+
+**Run and Debug** (`launch.json`):
+
+| Configuration | What it does |
+|---|---|
+| Serve (stdio) | Starts the server with a 5s watch interval — for watching startup and breaking inside policy loading |
+| Serve (stdio) — alternate bundle | Same, prompting for a different `ADA_POLICY_DIR` |
+| Test: invariants / tools / resources | Debug one suite |
+| All tests | Compound — runs all three |
+| Probe the wire | Full MCP session: list resources and templates, read one, confirm traversal is refused |
+
+*An MCP stdio server has no UI and produces no standing output — it waits on
+stdin for JSON-RPC. "Serve" is for inspecting startup, not for using the
+server. To exercise it, use **Probe the wire**; to use it from an assistant,
+see `mcp.json` below.*
+
+**Tasks** (`tasks.json`, ⇧⌘P → *Run Task*): pin policy from an `ada` checkout
+(with or without an explicit version), run all tests (the default test task),
+probe the wire, read one resource, set up the venv.
+
+**`mcp.json`** registers the server with VS Code's MCP support (Copilot agent
+mode) so you can drive the real resource surface from an assistant in the same
+window. It needs the venv — run *Set up venv and install* first.
+
+**`settings.json`** marks `policy/` read-only. That bundle is pulled by
+`pull_policy.sh` and never authored here; editing it by hand breaks the
+MANIFEST digests and the server then refuses to start. That refusal is the
+intended behaviour, so the setting makes the mistake harder to make rather than
+easier to recover from.
+
+### The one-file probe
+
+`scripts/probe.py` drives a full MCP session with no host involved:
+
+```bash
+python3 scripts/probe.py                                     # list everything
+python3 scripts/probe.py --read policy://procedure/phase-b   # print one resource
+python3 scripts/probe.py --policy-dir /path/to/other/policy
+```
+
+The client half is stdlib only, but the server it launches needs the SDK — so it
+uses `.venv/bin/python` when that exists, whatever shell you run it from
+(`--python` to override). If the venv is missing or the bundle is unpinned it
+says which command to run rather than printing a traceback.
 
 ## Policy is pinned, not authored
 

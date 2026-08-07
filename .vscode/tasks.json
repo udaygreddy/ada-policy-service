@@ -1,0 +1,83 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Pin policy from an ada checkout",
+      "detail": "Copy ruleset/taxonomy/connectors/forms + allow-listed procedure sections, refuse on spine leakage, write MANIFEST.json",
+      "type": "shell",
+      "command": "scripts/pull_policy.sh",
+      "args": ["--from-repo", "${input:adaRepo}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Pin policy with an explicit version",
+      "detail": "Use for anything a client will run — the version string is the audit answer to 'which rules screened this package?'",
+      "type": "shell",
+      "command": "scripts/pull_policy.sh",
+      "args": ["--from-repo", "${input:adaRepo}", "--version", "${input:policyVersion}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Run all tests",
+      "detail": "Invariants (pull-only), tools, resources. Stdlib only — no venv needed.",
+      "type": "shell",
+      "command": "./run_tests.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Probe the wire",
+      "detail": "Start the server, handshake, list and read resources, confirm traversal is refused",
+      "type": "shell",
+      "command": "${command:python.interpreterPath}",
+      "args": ["scripts/probe.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Read one resource",
+      "detail": "Print a single policy:// resource in full",
+      "type": "shell",
+      "command": "${command:python.interpreterPath}",
+      "args": ["scripts/probe.py", "--read", "${input:resourceUri}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Set up venv and install",
+      "detail": "Only needed to serve over MCP — the tests are stdlib-only",
+      "type": "shell",
+      "command": "python3 -m venv .venv && ./.venv/bin/pip install -e .",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "adaRepo",
+      "type": "promptString",
+      "description": "Path to your `ada` checkout (policy is authored there, never here)",
+      "default": "../ADA"
+    },
+    {
+      "id": "policyVersion",
+      "type": "promptString",
+      "description": "Version string to pin (reaches the client ledger verbatim, e.g. 2026-08-06.1)"
+    },
+    {
+      "id": "resourceUri",
+      "type": "promptString",
+      "description": "Resource URI to read",
+      "default": "policy://manifest"
+    }
+  ]
+}
