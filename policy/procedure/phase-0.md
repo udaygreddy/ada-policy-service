@@ -11,12 +11,15 @@
    - `--host`: the assistant you are running in (e.g. `claude-cowork`,
      `copilot`). You know this; don't ask.
 
-   - `--policy-source` / `--policy-version`: from the policy check you did before
-     this phase. `--policy-source bundled` if the service wasn't there.
+   - `--policy-source`: `mcp` if the policy service answered anything this run,
+     otherwise `bundled`.
+   - `--policy-version`: the `policy_version` field of `policy://manifest`,
+     copied verbatim — **not** `ruleset_version`. `bundled` if there was no
+     manifest.
 
    `python3 "$ADA_HOME/scripts/ledger.py" init --ledger ./.ada/ledger.jsonl --run-id <id>
    --client <name> --operator <who> --host <this host>
-   --policy-source <mcp|bundled> --policy-version <version>`
+   --policy-source <mcp|bundled> --policy-version <policy_version>`
 2. Derive the per-client requirement list. **Source priority — check in this
    order, and never re-ask for information already given:**
    - **2a. Operator-provided text (primary).** If the operator's message already

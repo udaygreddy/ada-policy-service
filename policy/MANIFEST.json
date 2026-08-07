@@ -5,7 +5,7 @@
     "connectors/paychex_export.md": "sha256:0c9b1a195dc3fb99d3b26bab6df5eb8ab8e8b54f62fedd710cf8d64067452e85",
     "connectors/paylocity_export.md": "sha256:41cddf2f159587729f3edd96d973eb776a7a97c0d2d1709cc6a017198f1edcf0",
     "connectors/salesforce_case.md": "sha256:89ad4c40b211c94ce75fa27056233f88d7d9e71a83924709f4a3391c02e33509",
-    "procedure/phase-0.md": "sha256:80ccb3c1d8e4c11a5a1b03ba8be09596b61a091daffe15cfa9db5058a351275f",
+    "procedure/phase-0.md": "sha256:e26568faf19a8ffa84f0b506d01879b22f6dde5987cc0e87c976dae543278594",
     "procedure/phase-a.md": "sha256:d27afc6c7619c3ebfaa45951f35ae44b9bdacecb0892f087d7d440777c0d7466",
     "procedure/phase-b.md": "sha256:84abfc25b469e7e240476469f28e6a74425fd76a6882bbfc3c1eff53bfa32b4c",
     "procedure/phase-b5.md": "sha256:432de7f327175c95cf8f94d1efe55fae3526484d21b318fcfbdbc40e45eff2b4",
@@ -14,8 +14,8 @@
     "taxonomy.yaml": "sha256:3ca9079cb97b76ef243bd94015c95324505eaa98b8bc9ddc3f18f1417783ea7e",
     "validations.yaml": "sha256:4f306aeab7435a5d990832ff46c25f7f81b346cd9f569ca93c838559bf60c907"
   },
-  "policy_version": "2026-08-06-7cd457f",
-  "published_at": "2026-08-07T15:44:28.259159+00:00",
+  "policy_version": "2026-08-06-7cd457f-dirty",
+  "published_at": "2026-08-07T15:56:21.555400+00:00",
   "ruleset_version": "1",
   "source": "ada repo \u2014 policy is authored and tested there, served here"
 }
