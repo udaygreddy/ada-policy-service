@@ -1,0 +1,24 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "python.analysis.extraPaths": ["${workspaceFolder}/src"],
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestEnabled": false,
+
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/*.egg-info": true
+  },
+
+  // The pinned bundle is pulled by scripts/pull_policy.sh and never authored
+  // here. Editing it by hand breaks the MANIFEST digests and the server will
+  // refuse to start — which is the intended behaviour, not a bug to work
+  // around. Marked read-only so the mistake is harder to make.
+  "files.readonlyInclude": {
+    "policy/**": true
+  },
+
+  "[python]": {
+    "editor.rulers": [88],
+    "editor.tabSize": 4
+  }
+}

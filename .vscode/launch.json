@@ -1,0 +1,95 @@
+{
+  // Debug configurations for ada-policy-service.
+  //
+  // Note on "Serve": an MCP stdio server has no UI and no standing output — it
+  // waits on stdin for JSON-RPC. Launching it here is for watching startup
+  // (which bundle, which version, how many resources) and for breaking inside
+  // policy loading. To exercise the tools and resources, use "Probe the wire",
+  // which drives a real MCP session end to end. To use the server from an
+  // assistant, register it via .vscode/mcp.json instead of launching it here.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Serve (stdio)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "ada_policy_service.server",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src",
+        // Short interval so a re-pull is picked up while you watch.
+        "ADA_POLICY_WATCH_SECONDS": "5"
+      }
+    },
+    {
+      "name": "Serve (stdio) — alternate bundle",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "ada_policy_service.server",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src",
+        "ADA_POLICY_DIR": "${input:policyDir}"
+      }
+    },
+    {
+      "name": "Test: invariants (pull-only)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/tests/test_invariants.py",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Test: tools",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/tests/test_tools.py",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Test: resources (reads, reload, fail-closed)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/tests/test_resources.py",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Probe the wire (list + read over MCP)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/probe.py",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "cwd": "${workspaceFolder}"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "All tests",
+      "configurations": [
+        "Test: invariants (pull-only)",
+        "Test: tools",
+        "Test: resources (reads, reload, fail-closed)"
+      ],
+      "stopAll": true
+    }
+  ],
+  "inputs": [
+    {
+      "id": "policyDir",
+      "type": "promptString",
+      "description": "Absolute path to a pinned policy bundle (the directory holding MANIFEST.json)",
+      "default": "${workspaceFolder}/policy"
+    }
+  ]
+}

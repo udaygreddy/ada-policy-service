@@ -1,0 +1,19 @@
+{
+  // Registers this server with VS Code's MCP support (Copilot agent mode), so
+  // you can exercise the real resource surface from an assistant in this
+  // window instead of only through scripts/probe.py.
+  //
+  // Requires the venv: run the "Set up venv and install" task first. The
+  // pinned bundle is found relative to the installed package, so no cwd or
+  // ADA_POLICY_DIR is needed — set ADA_POLICY_DIR only to serve a different one.
+  //
+  // What to expect once connected: 30 resources under `policy://`, plus
+  // get_required_quarters and get_state_rules. Everything else appears as a
+  // DEPRECATED tool alias kept for older clients.
+  "servers": {
+    "ada-policy": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/.venv/bin/ada-policy-service"
+    }
+  }
+}
