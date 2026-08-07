@@ -201,17 +201,31 @@ def _remediation_for(block, provider):
 # Name -> (callable, parameter names). server.py builds its MCP tool list from
 # this, and the invariant test reads it. One source of truth for "what exists".
 
-REGISTRY = {
-    "get_manifest":          (get_manifest, []),
-    "get_ruleset":           (get_ruleset, []),
-    "get_taxonomy":          (get_taxonomy, []),
-    "get_connector":         (get_connector, ["provider"]),
-    "get_remediation":       (get_remediation, ["doc_type", "provider"]),
+# These two are tools on their merits: each computes an answer from an input
+# rather than handing back a stored document. Everything else is a resource
+# (resources.py), where "cannot receive client data" holds by construction
+# instead of by test. ADR-011.
+COMPUTED = {
     "get_required_quarters": (get_required_quarters, ["ref_date"]),
     "get_state_rules":       (get_state_rules, ["state_codes"]),
-    "get_form":              (get_form, ["form_id"]),
-    "get_procedure":         (get_procedure, ["section"]),
 }
+
+# Document fetches that became resources, kept callable during the transition so
+# a client on the previous skill build keeps working. Both paths run the same
+# bundle accessor, so a tool and its resource cannot answer differently — the
+# alias is a second door to one room, not a second copy of the policy.
+DEPRECATED_ALIASES = {
+    "get_manifest":    (get_manifest, []),
+    "get_ruleset":     (get_ruleset, []),
+    "get_taxonomy":    (get_taxonomy, []),
+    "get_connector":   (get_connector, ["provider"]),
+    "get_remediation": (get_remediation, ["doc_type", "provider"]),
+    "get_form":        (get_form, ["form_id"]),
+    "get_procedure":   (get_procedure, ["section"]),
+}
+
+REGISTRY = dict(COMPUTED)
+REGISTRY.update(DEPRECATED_ALIASES)
 
 
 def call(bundle, name, arguments=None):

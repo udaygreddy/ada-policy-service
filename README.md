@@ -30,25 +30,65 @@ re-argued at every change.
 fails CI on a write tool, an unlisted parameter, or a parameter name that
 suggests document content.
 
-## Tools
+## Resources — the main surface
 
-All read-only. No parameter can carry client data.
+Almost everything published here is *a document with a name*, so it is an MCP
+**resource** addressed by a `policy://` URI, not a tool call.
+
+That is the stronger form of the rule above. A tool takes arguments, so
+"cannot receive client data" is a property somebody has to keep true. A resource
+read has no arbitrary input, so it holds by construction. (ADR-011 records why
+the first version of this service got that backwards.)
+
+| Resource | Returns |
+|---|---|
+| `policy://manifest` | Version of every policy artifact — lets a client detect a stale snapshot |
+| `policy://ruleset` | The validation rule catalog + `ruleset_version` |
+| `policy://taxonomy` | Document catalog: type → system, method, sensitivity |
+| `policy://procedure/<section>` | Operational detail for one workflow phase — **not** the security rules |
+| `policy://connector/<provider>` | Export navigation for one source system |
+| `policy://remediation/<doc_type>/<provider>` | The exact re-export fix for a failed check |
+| `policy://form/<form_id>` | A blank ADP-owned form (POA, Form 8655) |
+
+Templates are expanded into concrete URIs at startup — 30 from the current
+13-file bundle — because a host merges resources from every connected server
+into one flat list. A client should see `policy://procedure/phase-b` by name,
+not a `{section}` pattern it has to know how to fill in. That flat namespace is
+the one place resources are weaker than tools, and enumerating is the fix.
+
+## Tools — only what computes
+
+Two, because each derives an answer from an input rather than returning a stored
+document. Both read-only; neither parameter can carry client data.
 
 | Tool | Returns |
 |---|---|
-| `get_manifest` | Version of every policy artifact — lets a client detect a stale snapshot |
-| `get_ruleset` | The validation rule catalog + `ruleset_version` |
-| `get_taxonomy` | Document catalog: type → system, method, sensitivity |
-| `get_connector(provider)` | Export navigation for one source system |
-| `get_remediation(doc_type, provider)` | The exact re-export fix for a failed check |
 | `get_required_quarters(ref_date)` | Which quarterly filing(s) to request, and any fallback |
 | `get_state_rules(state_codes)` | Conditional requirements by state |
-| `get_form(form_id)` | A blank ADP-owned form (POA, Form 8655) |
-| `get_procedure(section)` | Operational detail for one workflow phase — **not** the security rules |
+
+The document fetches are **also** still exposed as `get_*` tools, marked
+`DEPRECATED` with a pointer to their URI, so a client on an older skill build
+keeps working. Both paths call the same bundle accessor, and
+`test_invariants.py` compares them pairwise — an alias and its resource cannot
+drift into two versions of policy.
+
+## Freshness
+
+The service watches its pinned policy directory and swaps in a republished
+bundle without a restart. A reload that fails verification is **discarded** and
+the last known-good bundle keeps serving: stale policy is recoverable,
+unverified policy is not.
+
+Change events are published to the subscription bus, but nothing can receive
+them yet — `subscriptions/listen` (SEP-2575) is this SDK's only delivery path
+and it is not dispatchable; the session negotiates 2025-11-25 on both stdio and
+streamable HTTP, and the method answers "Method not found". Probed on both
+transports, not assumed. Until that wire lands, a client detects staleness by
+reading `policy://manifest` at the start of a run.
 
 ## The procedure is split by risk class
 
-`get_procedure` serves the workflow's *operational* half — question wording,
+`policy://procedure/<section>` serves the workflow's *operational* half — question wording,
 sub-step order, provider routing — so a UX or workflow fix reaches every client
 on the next run instead of waiting for a reinstall. That is where essentially
 all the churn is.
@@ -74,18 +114,20 @@ re-checks at serve time, and `tests/test_invariants.py` fails the build.
 
 ```
 src/ada_policy_service/
-  policy.py     load + verify the pinned bundle   (stdlib only)
-  tools.py      the 8 tool implementations        (stdlib only)
-  server.py     MCP transport shell               (uses the SDK)
+  policy.py     load + verify the pinned bundle, and reload on republish
+  resources.py  the policy:// resource surface    (stdlib only)
+  tools.py      the two computed tools + aliases  (stdlib only)
+  server.py     MCP transport shell + policy watcher  (uses the SDK)
 policy/         the pinned bundle — pulled, never authored here
 scripts/
   pull_policy.sh  pin a policy version and write MANIFEST.json
 tests/
   test_invariants.py   pull-only / no-client-data (the important one)
   test_tools.py        loading, verification, tool behaviour
+  test_resources.py    resource reads, reload, fail-closed verification
 ```
 
-**`policy.py` and `tools.py` are stdlib-only on purpose.** Everything that
+**`policy.py`, `resources.py` and `tools.py` are stdlib-only on purpose.** Everything that
 decides *what gets served* is plain Python, so it can be tested and audited
 without installing anything; the SDK is only the transport shell. That is why
 `run_tests.sh` needs no venv.

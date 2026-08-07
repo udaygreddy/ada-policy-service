@@ -129,6 +129,11 @@ class PolicyBundle:
 
     # ---------- read accessors (the only kind that exists) ----------
 
+    def files(self):
+        """Bundle-relative path -> content, for change detection. A copy: the
+        loaded bundle stays immutable."""
+        return dict(self._files)
+
     def ruleset(self):
         return self._files["validations.yaml"]
 
@@ -209,12 +214,80 @@ def _slug(value):
     return "".join(c for c in s if c.isalnum() or c in "_-")
 
 
+def default_root():
+    """Where the pinned bundle lives.
+
+    Resolved against the installed package, not the process working directory.
+    A host launches this server from wherever it happens to be — the client's
+    project folder, a service manager's root — and a cwd-relative default meant
+    the server refused to start anywhere but its own source tree.
+    """
+    env = os.environ.get("ADA_POLICY_DIR")
+    if env:
+        return env
+    here = os.path.dirname(os.path.abspath(__file__))
+    # src/ada_policy_service/ -> repo root
+    candidate = os.path.join(os.path.dirname(os.path.dirname(here)), "policy")
+    return candidate if os.path.isdir(candidate) else "policy"
+
+
 def load(root=None):
     """Load and verify the pinned bundle. Raises PolicyError if unusable."""
-    root = root or os.environ.get("ADA_POLICY_DIR") or "policy"
+    root = root or default_root()
     bundle = PolicyBundle(root)
     problems = bundle.verify()
     if problems:
         raise PolicyError("policy bundle failed verification:\n  - "
                           + "\n  - ".join(problems))
     return bundle
+
+
+class PolicyHolder:
+    """Holds the current bundle and swaps it when the published policy changes.
+
+    Subscriptions only mean something if there is something to notice. A bundle
+    is immutable once loaded, so the change source is the pinned directory
+    itself: `refresh()` reloads when MANIFEST.json's digest moves.
+
+    Fail-closed on purpose. A reload that does not verify is discarded and the
+    last known-good bundle keeps serving — a client mid-run gets stale policy,
+    which is recoverable, rather than unverified policy, which is not.
+    """
+
+    def __init__(self, root=None):
+        self.root = os.path.abspath(root or default_root())
+        self.current = load(self.root)
+        self._stamp = self._manifest_stamp()
+
+    def _manifest_stamp(self):
+        path = os.path.join(self.root, "MANIFEST.json")
+        try:
+            return sha256_file(path)
+        except OSError:
+            return None
+
+    def refresh(self):
+        """Reload if the pinned policy moved.
+
+        Returns (changed, error). `changed` lists the resource-affecting keys
+        that differ; `error` is set when a reload was attempted and rejected.
+        """
+        stamp = self._manifest_stamp()
+        if stamp is None or stamp == self._stamp:
+            return [], None
+        try:
+            fresh = load(self.root)
+        except PolicyError as e:
+            # Do not advance the stamp: retry on the next tick in case the
+            # publisher is mid-write rather than serving a corrupt bundle.
+            return [], str(e)
+        changed = _changed_files(self.current, fresh)
+        self.current, self._stamp = fresh, stamp
+        return changed, None
+
+
+def _changed_files(old, new):
+    """Bundle-relative paths that were added, removed, or edited."""
+    a, b = old.files(), new.files()
+    keys = set(a) | set(b)
+    return sorted(k for k in keys if a.get(k) != b.get(k))

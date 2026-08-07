@@ -8,3 +8,6 @@ python3 tests/test_invariants.py
 echo
 echo "== tools + policy loading =="
 python3 tests/test_tools.py
+echo
+echo "== resources (reads, reload, fail-closed) =="
+python3 tests/test_resources.py

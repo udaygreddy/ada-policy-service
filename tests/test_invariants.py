@@ -124,6 +124,85 @@ else:
     check("procedure sections present", False,
           "run scripts/pull_policy.sh first")
 
+# --- 6. the resource surface is read-only by construction -------------------
+# ADR-011. Resources exist to make pull-only structural rather than policed: a
+# URI read has no arbitrary input to carry a document through. These checks stop
+# that from being quietly undone — by a write-shaped URI, an off-scheme resource
+# pointing somewhere this service does not control, or a template identifier
+# that starts describing a client instead of selecting a published document.
+from ada_policy_service import resources as resources_mod  # noqa: E402
+
+if _os.path.isdir(_PROC):
+    _bundle = policy_mod.load(_POLICY)
+
+    for spec in resources_mod.enumerate_concrete(_bundle):
+        check("resource is under the policy scheme: %s" % spec["uri"],
+              spec["uri"].startswith(resources_mod.SCHEME))
+        bad = [v for v in WRITE_VERBS if v in spec["name"].lower().split("/")]
+        check("resource name implies no write: %s" % spec["name"], not bad,
+              "found: %s" % ", ".join(bad))
+
+    import re as _re
+    for t in resources_mod.templates():
+        for ident in _re.findall(r"\{(\w+)\}", t["uri_template"]):
+            check("template identifier is non-sensitive: %s{%s}"
+                  % (t["name"], ident),
+                  ident in resources_mod.ALLOWED_IDENTIFIERS,
+                  "not in ALLOWED_IDENTIFIERS; a URI identifier selects a "
+                  "published document, it never describes a client")
+            bad = [b for b in BANNED_SUBSTRINGS if b in ident.lower()]
+            check("template identifier carries no client data: %s" % ident,
+                  not bad, "suggests client data: %s" % ", ".join(bad))
+
+    _pub = [n for n in dir(resources_mod) if not n.startswith("_")]
+    _writers = [n for n in _pub
+                if callable(getattr(resources_mod, n, None))
+                and any(n.lower().startswith(v) for v in WRITE_VERBS)]
+    check("resource module exposes no write helper", not _writers,
+          "found: %s" % ", ".join(_writers))
+
+    for probe in ("policy://procedure/../validations",
+                  "policy://connector/../../etc/passwd",
+                  "policy://form/../MANIFEST",
+                  "policy://../MANIFEST",
+                  "file:///etc/passwd"):
+        refused = False
+        try:
+            resources_mod.read(_bundle, probe)
+        except policy_mod.PolicyError:
+            refused = True
+        check("resource read rejects %s" % probe, refused)
+
+    # The spine check must hold on the resource path too, not only the tool path.
+    for section in _bundle.procedures():
+        body = resources_mod.read(_bundle, "policy://procedure/%s" % section)
+        leaked = [m for m in policy_mod.SPINE_MARKERS if m in body]
+        check("no spine content via resource: procedure/%s" % section,
+              not leaked, "contains: %s" % ", ".join(leaked))
+
+    # A deprecated tool and its resource must return the same content, or the
+    # transition has quietly forked policy into two versions that can drift.
+    _pairs = [
+        ("policy://ruleset", "get_ruleset", {}),
+        ("policy://taxonomy", "get_taxonomy", {}),
+        ("policy://procedure/phase-b", "get_procedure", {"section": "phase-b"}),
+        ("policy://connector/paychex_export", "get_connector",
+         {"provider": "paychex_export"}),
+    ]
+    for uri, tool_name, args in _pairs:
+        if tool_name not in tools.REGISTRY:
+            continue
+        try:
+            via_res = resources_mod.read(_bundle, uri)
+            via_tool = tools.call(_bundle, tool_name, args)
+            same = via_res == (via_tool.get("content")
+                               if isinstance(via_tool, dict) else via_tool)
+            detail = "tool and resource returned different content"
+        except policy_mod.PolicyError as e:
+            same, detail = False, str(e)
+        check("alias agrees with resource: %s == %s" % (tool_name, uri),
+              same, detail)
+
 print()
 if FAILURES:
     print("%d invariant check(s) FAILED" % len(FAILURES))
