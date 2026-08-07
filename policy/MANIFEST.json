@@ -14,8 +14,8 @@
     "taxonomy.yaml": "sha256:3ca9079cb97b76ef243bd94015c95324505eaa98b8bc9ddc3f18f1417783ea7e",
     "validations.yaml": "sha256:4f306aeab7435a5d990832ff46c25f7f81b346cd9f569ca93c838559bf60c907"
   },
-  "policy_version": "unversioned",
-  "published_at": "2026-08-06T15:13:04.361342+00:00",
+  "policy_version": "2026-08-06-7cd457f",
+  "published_at": "2026-08-07T15:44:28.259159+00:00",
   "ruleset_version": "1",
   "source": "ada repo \u2014 policy is authored and tested there, served here"
 }

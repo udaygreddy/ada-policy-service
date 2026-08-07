@@ -90,6 +90,23 @@ PY
   if [ -z "$VERSION" ] && [ -f "$SRC_REPO/VERSION" ]; then
     VERSION="$(tr -d '[:space:]' < "$SRC_REPO/VERSION")"
   fi
+  # Derive one from the source commit rather than stamping "unversioned". This
+  # string lands in the client's ledger and in the delivered package as the
+  # answer to "which rules screened this?" — a placeholder there is worse than
+  # an empty field, because it looks like an answer.
+  if [ -z "$VERSION" ] && git -C "$SRC_REPO" rev-parse --git-dir >/dev/null 2>&1; then
+    _sha="$(git -C "$SRC_REPO" rev-parse --short HEAD 2>/dev/null || true)"
+    _day="$(git -C "$SRC_REPO" log -1 --format=%cs HEAD 2>/dev/null || true)"
+    if [ -n "$_sha" ]; then
+      VERSION="${_day}-${_sha}"
+      # A dirty tree means the published bytes match no commit. Say so in the
+      # version itself; it is the only place a later auditor will look.
+      if [ -n "$(git -C "$SRC_REPO" status --porcelain 2>/dev/null)" ]; then
+        VERSION="${VERSION}-dirty"
+        echo "WARNING: source repo has uncommitted changes — stamping $VERSION" >&2
+      fi
+    fi
+  fi
   echo "copied policy from $SKILL"
 else
   echo "need --from-repo or --from-tarball" >&2; exit 2
